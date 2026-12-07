@@ -1,0 +1,89 @@
+---
+# Docker-in-Docker scenario: every platform is a privileged,
+# systemd-enabled container (geerlingguy images) in which Docker is
+# installed by the gudron.docker role and the PostgreSQL container is
+# started by this role.
+driver:
+  name: docker
+platforms:
+  - name: postgresql-docker-debian11
+    image: geerlingguy/docker-debian11-ansible
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    command: /lib/systemd/systemd
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /var/lib/docker
+    tmpfs:
+      - /run
+      - /tmp
+  - name: postgresql-docker-debian12
+    image: geerlingguy/docker-debian12-ansible
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    command: /lib/systemd/systemd
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /var/lib/docker
+    tmpfs:
+      - /run
+      - /tmp
+  - name: postgresql-docker-debian13
+    image: geerlingguy/docker-debian13-ansible
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    command: /lib/systemd/systemd
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /var/lib/docker
+    tmpfs:
+      - /run
+      - /tmp
+  - name: postgresql-docker-ubuntu2204
+    image: geerlingguy/docker-ubuntu2204-ansible
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    command: /lib/systemd/systemd
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /var/lib/docker
+    tmpfs:
+      - /run
+      - /tmp
+  - name: postgresql-docker-ubuntu2404
+    image: geerlingguy/docker-ubuntu2404-ansible
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    command: /lib/systemd/systemd
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /var/lib/docker
+    tmpfs:
+      - /run
+      - /tmp
+  - name: postgresql-docker-ubuntu2604
+    image: geerlingguy/docker-ubuntu2604-ansible
+    pre_build_image: true
+    privileged: true
+    cgroupns_mode: host
+    command: /lib/systemd/systemd
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /var/lib/docker
+    tmpfs:
+      - /run
+      - /tmp
+provisioner:
+  name: ansible
+  env:
+    # Absolute paths to the sibling checkouts that provide the roles
+    # used by converge: gudron.postgresql_config and gudron.docker.
+    # Override ANSIBLE_ROLES_PATH to point at your own checkouts.
+    ANSIBLE_ROLES_PATH: "${ANSIBLE_ROLES_PATH:-/Users/gudron/workspaces/ansible-looma/projects/postgresql/source:/Users/gudron/workspaces/ansible-looma/projects/virtualization/source}"  # yamllint disable-line rule:line-length
+verifier:
+  name: ansible

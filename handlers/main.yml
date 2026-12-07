@@ -1,0 +1,16 @@
+---
+# Handlers run in the order they are defined here, so the daemon
+# reload always happens before the restart.
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+  become: true
+
+# The container runs with docker run --rm, so a systemd restart stops
+# and removes the container and starts a fresh one from the current
+# unit definition — i.e. a restart IS a recreate.
+- name: Restart PostgreSQL container service
+  ansible.builtin.systemd:
+    name: "{{ postgresql_docker__service_unit }}"
+    state: restarted
+  become: true

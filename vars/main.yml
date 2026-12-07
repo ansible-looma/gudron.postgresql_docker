@@ -1,0 +1,18 @@
+---
+# Internal variables — do not override directly; use the public
+# interface from defaults/main.yml instead.
+
+# PostgreSQL major versions supported by this role.
+postgresql_docker__supported_versions: [16, 17, 18, 19]
+
+# Role-owned copies of the configuration files, bind-mounted into the
+# container as a single read-only directory.
+postgresql_docker__config_dir: "{{ postgresql_docker_dir }}/config"
+
+# Role-owned copy of the env file, referenced by the systemd unit via
+# EnvironmentFile= and by docker run via --env-file.
+postgresql_docker__env_dir: "{{ postgresql_docker_dir }}/env"
+postgresql_docker__env_file: >-
+  {{ postgresql_docker__env_dir }}/{{ postgresql_docker_env_file_name }}
+
+postgresql_docker__service_unit: "{{ postgresql_docker_service_name }}.service"

@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+[Unit]
+Description=PostgreSQL {{ postgresql_version }} server in a Docker container
+Documentation=https://hub.docker.com/_/postgres
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+# The env file (mode 0600) is loaded into the unit environment here and
+# passed into the container via docker --env-file below. Secrets never
+# appear in this unit file.
+EnvironmentFile={{ postgresql_docker__env_file }}
+# Remove a stale container left behind by an unclean stop; the leading
+# '-' ignores the error when no such container exists.
+ExecStartPre=-/usr/bin/docker rm -f {{ postgresql_docker_container_name }}
+# The 18+ images default PGDATA to a version-specific subdirectory and
+# refuse an "unused" mount at /var/lib/postgresql/data; pinning PGDATA
+# explicitly keeps one uniform data layout for all supported versions.
+ExecStart=/usr/bin/docker run \
+    --rm \
+    --name {{ postgresql_docker_container_name }} \
+    --publish {{ postgresql_docker_host_port }}:{{ postgresql_docker_container_port }} \
+    --volume {{ postgresql_docker_data_dir }}:/var/lib/postgresql/data \
+    --volume {{ postgresql_docker__config_dir }}:/etc/postgresql:ro \
+    --env-file {{ postgresql_docker__env_file }} \
+    --env PGDATA=/var/lib/postgresql/data \
+    {{ postgresql_docker_image }}:{{ postgresql_docker_image_tag }} \
+    -c config_file=/etc/postgresql/postgresql.conf \
+    -c hba_file=/etc/postgresql/pg_hba.conf
+ExecStop=/usr/bin/docker stop {{ postgresql_docker_container_name }}
+Restart={{ postgresql_docker_restart_policy }}
+
+[Install]
+WantedBy=multi-user.target

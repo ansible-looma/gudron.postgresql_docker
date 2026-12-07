@@ -1,0 +1,142 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    molecule_postgresql_versions:
+      postgresql-docker-debian11: 16
+      postgresql-docker-debian12: 17
+      postgresql-docker-debian13: 18
+      postgresql-docker-ubuntu2204: 16
+      postgresql-docker-ubuntu2404: 18
+      postgresql-docker-ubuntu2604: 19
+    postgresql_version: "{{ molecule_postgresql_versions[inventory_hostname] }}"
+    # Must match the fake value used in converge.yml.
+    molecule_postgresql_password: fake-molecule-password-not-a-secret
+  tasks:
+    - name: Collect the systemd unit states
+      ansible.builtin.service_facts:
+
+    - name: Assert that the unit is active and enabled
+      ansible.builtin.assert:
+        that:
+          - >-
+            ansible_facts.services['postgresql.service'].state == 'running'
+          - >-
+            ansible_facts.services['postgresql.service'].status == 'enabled'
+        quiet: true
+
+    - name: Inspect the PostgreSQL container
+      ansible.builtin.command: docker inspect postgresql
+      changed_when: false
+      register: molecule_container_inspect
+
+    - name: Collect container facts
+      ansible.builtin.set_fact:
+        molecule_container: "{{ molecule_container_inspect.stdout | from_json | first }}"
+
+    - name: Assert that the container runs the requested image
+      ansible.builtin.assert:
+        that:
+          - molecule_container.State.Running
+          - >-
+            molecule_container.Config.Image
+            == 'postgres:' ~ (postgresql_version | string)
+        quiet: true
+
+    - name: Assert that the data directory is bind-mounted
+      ansible.builtin.assert:
+        that:
+          - >-
+            molecule_container.Mounts
+            | selectattr('Destination', 'equalto', '/var/lib/postgresql/data')
+            | selectattr('Source', 'equalto', '/var/lib/postgresql/data')
+            | list | length == 1
+        quiet: true
+
+    - name: Assert that the configuration directory is mounted read-only
+      ansible.builtin.assert:
+        that:
+          - >-
+            molecule_container.Mounts
+            | selectattr('Destination', 'equalto', '/etc/postgresql')
+            | selectattr('RW', 'equalto', false)
+            | list | length == 1
+        quiet: true
+
+    - name: Read PG_VERSION from the host data directory
+      ansible.builtin.slurp:
+        path: /var/lib/postgresql/data/PG_VERSION
+      register: molecule_pg_version_file
+
+    - name: Assert that the data directory holds the requested version
+      ansible.builtin.assert:
+        that:
+          - molecule_pg_version_file.content | b64decode | trim == postgresql_version | string
+        quiet: true
+
+    - name: Show the effective hba_file inside the container
+      ansible.builtin.command: >-
+        docker exec -e PGPASSWORD={{ molecule_postgresql_password }}
+        postgresql psql -h 127.0.0.1 -p 5432 -U postgres -d appdb
+        -tAc 'show hba_file'
+      changed_when: false
+      register: molecule_hba_file
+
+    - name: Assert that hba_file points to the mounted configuration
+      ansible.builtin.assert:
+        that:
+          - molecule_hba_file.stdout == '/etc/postgresql/pg_hba.conf'
+        quiet: true
+
+    # The retry loop guards against transient mirror/network failures.
+    - name: Install the PostgreSQL client for connectivity checks
+      ansible.builtin.apt:
+        name: postgresql-client
+        state: present
+        update_cache: true
+      register: molecule_verify_client
+      retries: 3
+      delay: 15
+      until: molecule_verify_client is succeeded
+
+    - name: Connect to PostgreSQL through the published port
+      ansible.builtin.command: >-
+        psql -h 127.0.0.1 -p 5432 -U postgres -d appdb -tAc 'select 1'
+      environment:
+        PGPASSWORD: "{{ molecule_postgresql_password }}"
+      changed_when: false
+      register: molecule_psql
+
+    - name: Assert that the query through the published port succeeded
+      ansible.builtin.assert:
+        that:
+          - molecule_psql.stdout == '1'
+        quiet: true
+
+    # systemctl cat is used on purpose: it shows the unit exactly as
+    # systemd loaded it, including any drop-in overrides.
+    - name: Print the installed systemd unit
+      ansible.builtin.command: systemctl cat postgresql.service  # noqa command-instead-of-module
+      changed_when: false
+      register: molecule_unit_content
+
+    - name: Assert that the unit references the env file and has no secrets
+      ansible.builtin.assert:
+        that:
+          - "'EnvironmentFile=/opt/postgresql/docker/env/postgresql.env'
+             in molecule_unit_content.stdout"
+          - molecule_postgresql_password not in molecule_unit_content.stdout
+        quiet: true
+
+    - name: Stat the env file
+      ansible.builtin.stat:
+        path: /opt/postgresql/docker/env/postgresql.env
+      register: molecule_env_file
+
+    - name: Assert that the env file is private
+      ansible.builtin.assert:
+        that:
+          - molecule_env_file.stat.mode == '0600'
+          - molecule_env_file.stat.pw_name == 'root'
+        quiet: true

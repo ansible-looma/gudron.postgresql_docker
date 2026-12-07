@@ -1,0 +1,64 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    # The PostgreSQL versions under test are spread across the platform
+    # matrix so the scenario covers the minimum (16) and the maximum
+    # (19) supported versions.
+    molecule_postgresql_versions:
+      postgresql-docker-debian11: 16
+      postgresql-docker-debian12: 17
+      postgresql-docker-debian13: 18
+      postgresql-docker-ubuntu2204: 16
+      postgresql-docker-ubuntu2404: 18
+      postgresql-docker-ubuntu2604: 19
+    postgresql_version: "{{ molecule_postgresql_versions[inventory_hostname] }}"
+    # The inner dockerd uses a dedicated bridge subnet to avoid
+    # clashing with the outer container network, and iptables is
+    # enabled so the published port works via DNAT.
+    docker_options: '--bip=10.210.0.1/24'
+    docker_iptables_enabled: true
+    # Every molecule run starts with empty image stores in the inner
+    # docker daemons (anonymous /var/lib/docker volumes), so the
+    # postgres images would be re-pulled through the Docker Desktop
+    # VM by each of the six platform containers on every run. A local
+    # registry mirror on the host serves them at local speed; the
+    # one-time host setup and the automatic seeding live in the
+    # README "Running the tests" section and in prepare.yml. The
+    # inner dockerd reaches the mirror through the default bridge
+    # gateway; override with MOLECULE_REGISTRY_HOST where that is
+    # not routable (e.g. host.docker.internal:5000).
+    molecule_registry_host: >-
+      {{ lookup('ansible.builtin.env', 'MOLECULE_REGISTRY_HOST')
+         | default('172.17.0.1:5000', true) }}
+    docker_registry_mirrors:
+      - "http://{{ molecule_registry_host }}"
+    docker_insecure_registries:
+      - "{{ molecule_registry_host }}"
+    # The docker-ce repository for Ubuntu 26.04 (resolute) ships only
+    # the 29.x series, so the pinned default version of gudron.docker
+    # is unavailable there and the latest packages are used instead.
+    docker_version: >-
+      {{ 'latest' if ansible_facts['distribution_release'] == 'resolute'
+         else '28.3' }}
+    postgresql_config_parameters:
+      listen_addresses: '*'
+      max_connections: 200
+      shared_buffers: 256MB
+    postgresql_config_hba_rules:
+      - type: host
+        database: all
+        user: all
+        address: 0.0.0.0/0
+        method: scram-sha-256
+    postgresql_config_env_file_enabled: true
+    postgresql_admin_user: postgres
+    # Fake value used only for the molecule run; real deployments must
+    # supply postgresql_admin_password from ansible-vault.
+    postgresql_admin_password: fake-molecule-password-not-a-secret
+    postgresql_database: appdb
+  roles:
+    - role: gudron.docker
+    - role: gudron.postgresql_config
+    - role: gudron.postgresql_docker
