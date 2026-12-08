@@ -1,0 +1,10 @@
+---
+roles:
+  - name: gudron.docker
+    scm: git
+    src: 'https://github.com/gudron/gudron.docker.git'
+    version: 'e1d01dc5ab53e584549ac8d65e32f7118a3d7320'
+
+collections:
+  - name: community.docker
+    version: '5.4.1'

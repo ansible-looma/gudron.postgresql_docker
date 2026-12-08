@@ -26,6 +26,65 @@ startup — not by this role.
   Python >= 5.0 on the target host (used by
   `community.docker.docker_image` to pull the image).
 
+## Dependencies
+
+  * `gudron.docker` - [role that installs and configures Docker](https://github.com/gudron/gudron.docker)
+    (declared in `meta/main.yml`);
+  * `community.docker` - [collection with Docker modules](https://galaxy.ansible.com/ui/repo/published/community/docker/).
+
+### Installing dependencies
+
+Dependencies are not installed automatically when this role is
+installed, and they are not vendored inside the role: they must be
+declared in the consuming playbook requirements file and installed
+at the playbook level before the role is used:
+
+```bash
+ansible-galaxy role install -r requirements.yml
+ansible-galaxy collection install -r requirements.yml
+```
+
+The role repository ships a `requirements.yml` file (in the root of
+the repository) with the exact dependency versions this role is
+developed and tested against; the following fragment can be added
+to the consumer playbook `requirements.yml` file as is:
+
+```yaml
+roles:
+  - name: gudron.docker
+    scm: git
+    src: 'https://github.com/gudron/gudron.docker.git'
+    version: 'e1d01dc5ab53e584549ac8d65e32f7118a3d7320'
+
+collections:
+  - name: community.docker
+    version: '5.4.1'
+```
+
+The `gudron.docker` role has no published Galaxy version, so it is
+pinned by the git commit hash of its repository.
+
+### Installing dependencies via Makefile
+
+The role repository ships a `Makefile` that automates installation
+of the dependencies declared in `requirements.yml`:
+
+  * `make update` - reinstalls both roles and collections;
+  * `make update_roles` - removes the local `roles/` content and
+    installs the roles declared in `requirements.yml` into `roles/`
+    (if no `roles:` section is declared, the target is a no-op);
+  * `make clean_roles` - removes the local `roles/` content without
+    installing anything;
+  * `make update_collections` - removes the local `collections/`
+    content and installs the collections declared in
+    `requirements.yml` into `collections/` (if no `collections:`
+    section is declared, the target is a no-op);
+  * `make clean_collections` - removes the local `collections/`
+    content without installing anything.
+
+The `roles/` and `collections/` directories are excluded from
+version control via `.gitignore`.
+
 ## How it works
 
 - The official `postgres` image is pulled with
