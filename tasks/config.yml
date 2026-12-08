@@ -3,7 +3,7 @@
 # inside the container can read them; the mode keeps them private.
 - name: "Config : Deploy the configuration files for the container"
   ansible.builtin.copy:
-    src: "{{ postgresql_config_dest }}/{{ item }}"
+    src: "{{ postgresql_docker_config_dest }}/{{ item }}"
     dest: "{{ postgresql_docker__config_dir }}/{{ item }}"
     remote_src: true
     owner: "{{ postgresql_docker_container_uid }}"
@@ -18,7 +18,7 @@
 # no_log hides the content so secrets never leak into logs.
 - name: "Config : Deploy the env file with POSTGRES_* variables"
   ansible.builtin.copy:
-    src: "{{ postgresql_config_dest }}/{{ postgresql_docker_env_file_name }}"
+    src: "{{ postgresql_docker_config_dest }}/{{ postgresql_docker_env_file_name }}"
     dest: "{{ postgresql_docker__env_file }}"
     remote_src: true
     owner: root
