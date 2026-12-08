@@ -1,0 +1,30 @@
+---
+- name: "Directories : Ensure the role directories exist"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  become: true
+  loop:
+    - "{{ postgresql_docker_dir }}"
+    - "{{ postgresql_docker__config_dir }}"
+
+- name: "Directories : Ensure the env directory exists"
+  ansible.builtin.file:
+    path: "{{ postgresql_docker__env_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  become: true
+
+- name: "Directories : Ensure the PostgreSQL data directory exists"
+  ansible.builtin.file:
+    path: "{{ postgresql_docker_data_dir }}"
+    state: directory
+    owner: "{{ postgresql_docker_container_uid }}"
+    group: "{{ postgresql_docker_container_gid }}"
+    mode: "{{ postgresql_docker_data_dir_mode }}"
+  become: true

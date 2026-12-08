@@ -1,0 +1,54 @@
+---
+- name: "Preflight : Assert that the PostgreSQL major version is supported"
+  ansible.builtin.assert:
+    that:
+      - postgresql_version | int in postgresql_docker__supported_versions
+    fail_msg: >-
+      Unsupported postgresql_version '{{ postgresql_version }}'.
+      Supported major versions:
+      {{ postgresql_docker__supported_versions | join(', ') }}.
+    quiet: true
+
+- name: "Preflight : Assert that variable types are correct"
+  ansible.builtin.assert:
+    that:
+      - postgresql_docker_image is string and postgresql_docker_image | length > 0
+      - >-
+        postgresql_docker_image_tag is string
+        and postgresql_docker_image_tag | length > 0
+      - postgresql_docker_container_port | int > 0
+      - postgresql_docker_host_port | int > 0
+      - postgresql_docker_container_uid | int >= 0
+      - postgresql_docker_container_gid | int >= 0
+      - postgresql_docker_restart_policy in ['always', 'on-failure']
+      - postgresql_docker_wait_for_ready is boolean
+    fail_msg: >-
+      Invalid variable types. postgresql_docker_image and
+      postgresql_docker_image_tag must be non-empty strings, ports and
+      container uid/gid must be non-negative integers,
+      postgresql_docker_restart_policy must be 'always' or 'on-failure'
+      and postgresql_docker_wait_for_ready must be a boolean.
+    quiet: true
+
+- name: "Preflight : Check that the configuration files exist"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  become: true
+  loop:
+    - "{{ postgresql_config_dest }}/postgresql.conf"
+    - "{{ postgresql_config_dest }}/pg_hba.conf"
+    - "{{ postgresql_config_dest }}/{{ postgresql_docker_env_file_name }}"
+  register: postgresql_docker__source_files
+
+- name: "Preflight : Assert that the configuration files exist"
+  ansible.builtin.assert:
+    that:
+      - >-
+        postgresql_docker__source_files.results
+        | rejectattr('stat.exists') | list | length == 0
+    fail_msg: >-
+      Configuration files are missing in '{{ postgresql_config_dest }}'
+      (postgresql.conf, pg_hba.conf and the env file are required). Run
+      the gudron.postgresql_config role with
+      postgresql_config_env_file_enabled=true before this role.
+    quiet: true

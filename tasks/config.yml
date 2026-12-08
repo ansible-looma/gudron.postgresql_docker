@@ -1,0 +1,29 @@
+---
+# The files are owned by the container uid/gid so the postgres server
+# inside the container can read them; the mode keeps them private.
+- name: "Config : Deploy the configuration files for the container"
+  ansible.builtin.copy:
+    src: "{{ postgresql_config_dest }}/{{ item }}"
+    dest: "{{ postgresql_docker__config_dir }}/{{ item }}"
+    remote_src: true
+    owner: "{{ postgresql_docker_container_uid }}"
+    group: "{{ postgresql_docker_container_gid }}"
+    mode: '0640'
+  become: true
+  loop:
+    - postgresql.conf
+    - pg_hba.conf
+  notify: Restart PostgreSQL container service
+
+# no_log hides the content so secrets never leak into logs.
+- name: "Config : Deploy the env file with POSTGRES_* variables"
+  ansible.builtin.copy:
+    src: "{{ postgresql_config_dest }}/{{ postgresql_docker_env_file_name }}"
+    dest: "{{ postgresql_docker__env_file }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0600'
+  become: true
+  no_log: true
+  notify: Restart PostgreSQL container service

@@ -1,0 +1,41 @@
+---
+- name: "Install : Pull the PostgreSQL image"
+  community.docker.docker_image:
+    name: "{{ postgresql_docker_image }}:{{ postgresql_docker_image_tag }}"
+    source: pull
+    state: present
+  become: true
+
+- name: "Install : Install the systemd unit for the PostgreSQL container"
+  ansible.builtin.template:
+    src: postgresql.service.j2
+    dest: "/etc/systemd/system/{{ postgresql_docker__service_unit }}"
+    owner: root
+    group: root
+    mode: '0644'
+  become: true
+  notify:
+    - Reload systemd daemon
+    - Restart PostgreSQL container service
+
+# daemon_reload is required so the freshly installed unit is visible
+# on the first run; it is idempotent and reports no change.
+- name: "Install : Ensure the PostgreSQL container service is enabled and started"
+  ansible.builtin.systemd:
+    name: "{{ postgresql_docker__service_unit }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: "Install : Wait for PostgreSQL to accept connections"
+  ansible.builtin.command: >-
+    /usr/bin/docker exec {{ postgresql_docker_container_name }}
+    pg_isready --port {{ postgresql_docker_container_port }}
+  become: true
+  changed_when: false
+  register: postgresql_docker__pg_isready
+  retries: 30
+  delay: 2
+  until: postgresql_docker__pg_isready.rc == 0
+  when: postgresql_docker_wait_for_ready
